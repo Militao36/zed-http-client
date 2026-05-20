@@ -72,15 +72,21 @@ Opcionalmente, adicione um atalho no `keymap.json` do Zed:
 ## Exemplo
 
 ```http
+@BASE_URL = https://jsonplaceholder.typicode.com
+@TOKEN = example-token
+
 ### List users
-GET https://jsonplaceholder.typicode.com/users
+GET {{BASE_URL}}/users
+Authorization: Bearer {{TOKEN}}
 
 ### Create user
-POST https://jsonplaceholder.typicode.com/users
+POST {{BASE_URL}}/users
 Content-Type: application/json
+Authorization: Bearer {{TOKEN}}
 
 {
-  "name": "Matheus"
+  "name": "Matheus",
+  "token": "{{TOKEN}}"
 }
 ```
 
@@ -88,9 +94,23 @@ Coloque o cursor dentro da request e rode a task `Send HTTP Request`.
 
 Com a extensão instalada e a task usando o tag `http-request`, o Zed também pode mostrar o ícone inline de runnable na linha do método HTTP.
 
+## Variaveis
+
+Variaveis inline usam o formato `@NOME = valor` e podem ser referenciadas com `{{NOME}}` em URL, headers e body:
+
+```http
+@BASE_URL = http://localhost:3333
+@TOKEN = abc123
+
+### Calendars
+GET {{BASE_URL}}/calendars
+Authorization: Bearer {{TOKEN}}
+```
+
+Se uma variavel nao existir no arquivo, a CLI tenta ler uma variavel de ambiente com o mesmo nome. Se nao encontrar, a request falha com `missing variable`.
+
 ## Limitações atuais
 
-- Sem variáveis `{{name}}` ainda.
 - Sem environments ainda.
 - A resposta aparece no terminal integrado do Zed.
 - O indicador inline via `runnables.scm` pode precisar de ajuste conforme os nomes reais dos nós da grammar Tree-sitter.

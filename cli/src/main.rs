@@ -2,6 +2,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use clap::Parser;
 use reqwest::blocking::Client;
 use reqwest::Method;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -44,7 +45,8 @@ fn main() -> Result<()> {
 
     let source = fs::read_to_string(&file)
         .with_context(|| format!("failed to read {file}"))?;
-    let request = request_at_line(&source, line)?;
+    let variables = parse_variables(&source);
+    let request = request_at_line(&source, line, &variables)?;
     send_request(request)
 }
 
@@ -95,7 +97,27 @@ fn install_zed_task() -> Result<()> {
     Ok(())
 }
 
-fn request_at_line(source: &str, cursor_line: usize) -> Result<HttpRequest> {
+fn parse_variables(source: &str) -> HashMap<String, String> {
+    source
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let declaration = line.strip_prefix('@')?;
+            let (name, value) = declaration.split_once('=')?;
+            let name = name.trim();
+            if name.is_empty() {
+                return None;
+            }
+            Some((name.to_string(), value.trim().to_string()))
+        })
+        .collect()
+}
+
+fn request_at_line(
+    source: &str,
+    cursor_line: usize,
+    variables: &HashMap<String, String>,
+) -> Result<HttpRequest> {
     if cursor_line == 0 {
         bail!("--line must be 1-based");
     }
@@ -123,10 +145,10 @@ fn request_at_line(source: &str, cursor_line: usize) -> Result<HttpRequest> {
         }
     }
 
-    parse_request(&lines[start..end])
+    parse_request(&lines[start..end], variables)
 }
 
-fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
+fn parse_request(lines: &[&str], variables: &HashMap<String, String>) -> Result<HttpRequest> {
     let mut name = None;
     let mut index = 0;
 
@@ -141,7 +163,7 @@ fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
             continue;
         }
 
-        if line.is_empty() || is_comment(line) {
+        if line.is_empty() || is_comment(line) || is_variable_declaration(line) {
             index += 1;
             continue;
         }
@@ -165,6 +187,7 @@ fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
         .next()
         .ok_or_else(|| anyhow!("missing request URL"))?
         .to_string();
+    let url = resolve_variables(&url, variables)?;
 
     index += 1;
 
@@ -175,14 +198,17 @@ fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
             index += 1;
             break;
         }
-        if is_comment(line) {
+        if is_comment(line) || is_variable_declaration(line) {
             index += 1;
             continue;
         }
         let (key, value) = line
             .split_once(':')
             .ok_or_else(|| anyhow!("invalid header: {line}"))?;
-        headers.push((key.trim().to_string(), value.trim().to_string()));
+        headers.push((
+            key.trim().to_string(),
+            resolve_variables(value.trim(), variables)?,
+        ));
         index += 1;
     }
 
@@ -190,7 +216,11 @@ fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
         .join("\n")
         .trim()
         .to_string();
-    let body = if body.is_empty() { None } else { Some(body) };
+    let body = if body.is_empty() {
+        None
+    } else {
+        Some(resolve_variables(&body, variables)?)
+    };
 
     Ok(HttpRequest {
         name,
@@ -199,6 +229,35 @@ fn parse_request(lines: &[&str]) -> Result<HttpRequest> {
         headers,
         body,
     })
+}
+
+fn resolve_variables(input: &str, variables: &HashMap<String, String>) -> Result<String> {
+    let mut output = String::with_capacity(input.len());
+    let mut rest = input;
+
+    while let Some(start) = rest.find("{{") {
+        output.push_str(&rest[..start]);
+        let after_start = &rest[start + 2..];
+        let Some(end) = after_start.find("}}") else {
+            bail!("unclosed variable expression in `{input}`");
+        };
+
+        let name = after_start[..end].trim();
+        if name.is_empty() {
+            bail!("empty variable expression in `{input}`");
+        }
+
+        let value = variables
+            .get(name)
+            .cloned()
+            .or_else(|| std::env::var(name).ok())
+            .ok_or_else(|| anyhow!("missing variable `{name}`"))?;
+        output.push_str(&value);
+        rest = &after_start[end + 2..];
+    }
+
+    output.push_str(rest);
+    Ok(output)
 }
 
 fn send_request(request: HttpRequest) -> Result<()> {
@@ -263,4 +322,8 @@ fn is_separator(line: &str) -> bool {
 
 fn is_comment(line: &str) -> bool {
     line.starts_with('#') || line.starts_with("//")
+}
+
+fn is_variable_declaration(line: &str) -> bool {
+    line.starts_with('@') && line.contains('=')
 }

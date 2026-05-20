@@ -1,2 +1,16 @@
+@BASE_URL = https://httpbin.org
+@TOKEN = example-token
+
 ### Health check
-GET https://httpbin.org/get
+GET {{BASE_URL}}/get
+Authorization: Bearer {{TOKEN}}
+
+### Create anything
+POST {{BASE_URL}}/anything
+Content-Type: application/json
+Authorization: Bearer {{TOKEN}}
+
+{
+  "name": "Matheus",
+  "source": "{{BASE_URL}}"
+}
