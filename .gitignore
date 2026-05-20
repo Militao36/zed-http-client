@@ -1,0 +1,10 @@
+/target/
+/extension.wasm
+/grammars/
+
+# Local Zed project config used while developing the extension.
+/.zed/
+
+# Editor/OS noise.
+.DS_Store
+Thumbs.db

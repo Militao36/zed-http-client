@@ -1,0 +1,13 @@
+[package]
+name = "zed-rest-client"
+version = "0.0.1"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zed_extension_api = "0.7.0"
+
+[workspace]
+members = ["cli"]

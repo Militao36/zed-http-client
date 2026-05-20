@@ -1,0 +1,2 @@
+### Health check
+GET https://httpbin.org/get

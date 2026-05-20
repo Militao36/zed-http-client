@@ -1,0 +1,26 @@
+{
+  "GET request": {
+    "prefix": "get",
+    "body": [
+      "### ${1:Request name}",
+      "GET ${2:https://example.com}",
+      "",
+      "$0"
+    ],
+    "description": "Create a GET request"
+  },
+  "POST JSON request": {
+    "prefix": "postjson",
+    "body": [
+      "### ${1:Request name}",
+      "POST ${2:https://example.com}",
+      "Content-Type: application/json",
+      "",
+      "{",
+      "  \"${3:key}\": \"${4:value}\"",
+      "}",
+      "$0"
+    ],
+    "description": "Create a POST JSON request"
+  }
+}
