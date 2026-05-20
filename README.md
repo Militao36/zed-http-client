@@ -52,7 +52,7 @@ Crie ou edite `.zed/tasks.json` no projeto onde você usa arquivos `.http`:
     "command": "/home/matheus/www/zed-rest-client/target/debug/zed-http-client",
     "args": ["--file", "$ZED_FILE", "--line", "$ZED_ROW"],
     "tags": ["http-request"],
-    "reveal": "always",
+    "reveal": "no_focus",
     "save": "current"
   }
 ]

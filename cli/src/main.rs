@@ -67,7 +67,7 @@ fn install_zed_task() -> Result<()> {
         "command": executable,
         "args": ["--file", "$ZED_FILE", "--line", "$ZED_ROW"],
         "tags": ["http-request"],
-        "reveal": "always",
+        "reveal": "no_focus",
         "save": "current"
     });
 
